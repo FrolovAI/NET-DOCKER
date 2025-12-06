@@ -1,0 +1,36 @@
+FROM python:3.11
+
+# Устанавливаем ненужные пакеты (плохая практика)
+RUN apt-get update && apt-get install -y \
+    wget \
+    curl \
+    vim \
+    nano \
+    git \
+    htop \
+    nodejs \
+    npm \
+    && rm -rf /var/lib/apt/lists/*
+
+# Устанавливаем Python зависимости без виртуального окружения
+RUN pip install flask django requests numpy pandas
+
+# Создаем тестовое приложение
+COPY app.py .
+
+# Создаем пользователя после установки всего
+RUN useradd -m appuser
+
+# Много переменных окружения
+ENV APP_ENV=production
+ENV DEBUG=true
+ENV NODE_ENV=production
+ENV DATABASE_URL=sqlite:///db.sqlite3
+
+# Открываем много портов
+EXPOSE 80 443 3000 5000 8000 8080
+
+# Работаем от root (плохая практика)
+USER root
+
+CMD ["python", "app.py"]

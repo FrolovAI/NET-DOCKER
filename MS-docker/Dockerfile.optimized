@@ -1,0 +1,48 @@
+# ============================================
+# STAGE 1: Builder (сборка зависимостей)
+# ============================================
+FROM python:3.11-slim AS builder
+
+WORKDIR /app
+
+# Копируем только requirements.txt сначала для кэширования
+COPY requirements.txt .
+
+# Создаем виртуальное окружение
+RUN python -m venv /opt/venv
+
+# Устанавливаем зависимости
+RUN /opt/venv/bin/pip install --no-cache-dir -r requirements.txt
+
+# ============================================
+# STAGE 2: Runtime (финальный образ)
+# ============================================
+FROM python:3.11-alpine
+
+# Создаем не-root пользователя
+RUN addgroup -g 1000 appgroup && \
+    adduser -u 1000 -G appgroup -s /bin/sh -D appuser
+
+WORKDIR /app
+
+# Копируем виртуальное окружение из builder
+COPY --from=builder /opt/venv /opt/venv
+
+# Копируем код приложения
+COPY app-optimized.py .
+
+# Устанавливаем права
+RUN chown -R appuser:appgroup /app
+
+# Переключаем пользователя
+USER appuser
+
+# Настраиваем PATH
+ENV PATH="/opt/venv/bin:$PATH"
+ENV PYTHONUNBUFFERED=1
+
+# Открываем только нужный порт
+EXPOSE 8080
+
+# Запускаем приложение
+CMD ["python", "app-optimized.py"]
